@@ -2,7 +2,7 @@
 
 A four-core TinyRV2 system built in Verilog for Cornell ECE 4750, Fall 2026. Each core has a private instruction cache. The cores share a four-bank data cache, with crossbars routing requests and responses between cores, cache banks, and memory.
 
-**Team** · [JimmyChen02](https://github.com/JimmyChen02) and [jhc328-1](https://github.com/jhc328-1). This project builds on infrastructure and starter code provided by the Cornell ECE 4750 course staff.
+**Team** · [JimmyChen02](https://github.com/JimmyChen02) and [jhc328-1](https://github.com/jhc328-1). 
 
 ## Explore the design
 
