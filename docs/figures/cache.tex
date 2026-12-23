@@ -1,0 +1,39 @@
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage{lmodern}
+\usetikzlibrary{arrows.meta}
+\definecolor{ink}{HTML}{173353}
+\definecolor{teal}{HTML}{006B63}
+\definecolor{rust}{HTML}{984512}
+\begin{document}
+\begin{tikzpicture}[font=\sffamily\small,text=ink,box/.style={draw=ink!70,fill=ink!4,rounded corners=2pt,minimum height=8mm,align=center,inner sep=1pt},net/.style={box,fill=teal!8,draw=teal,text=teal,minimum width=15.2cm},wire/.style={ink!85,thick,latex-latex},flow/.style={ink,thick,-Latex}]
+\node[anchor=west,font=\sffamily\bfseries\Large] at (-7.65,0) {Four-core cache hierarchy};
+\node[anchor=east,font=\sffamily\bfseries\small,text=teal] at (7.6,0) {FINAL RTL};
+\node[net] at (0,-.95) {Instruction memory port \quad$\vert$\quad Request and response crossbars};
+\foreach \i/\x in {0/-5.85,1/-1.95,2/1.95,3/5.85}{
+\node[box,minimum width=3.5cm] at (\x,-2.2) {Private I-cache \i\\256 B};
+\node[box,fill=ink,text=white,minimum width=3.5cm] at (\x,-3.5) {\bfseries Core \i};
+\node[box,minimum width=3.5cm] at (\x,-6.1) {D-cache bank \i\\256 B};
+\foreach \y/\z in {-1.35/-1.8,-2.6/-3.1,-3.9/-4.4,-5.2/-5.7,-6.5/-7.0}{\draw[wire] (\x,\y)--(\x,\z);}
+}
+\node[net] at (0,-4.8) {Data cache request and response crossbars \quad$\vert$\quad Address bits [5:4] select the bank};
+\node[net] at (0,-7.4) {Data memory request and response crossbars \quad$\vert$\quad Data memory port};
+\node[anchor=west,font=\sffamily\bfseries\large] at (-7.65,-8.55) {Inside one shared data bank};
+\node[anchor=east] at (7.6,-8.55) {8 sets $\times$ 2 ways $\times$ 16 B};
+\node[box,minimum width=15.2cm] at (0,-9.5) {Latched request \quad$\vert$\quad Tag [31:7] \quad Set [8:6] \quad Word [3:2] \quad Byte [1:0]};
+\foreach \i/\x in {0/-3.95,1/3.95}{
+\node[box,minimum width=7.3cm,minimum height=1.22cm] at (\x,-11.1) {\textbf{Way \i} \quad 8 tags $\times$ 25 bits \quad 8 lines $\times$ 128 bits\\Valid and dirty bits per line};
+\draw[flow] (\x,-9.9)--(\x,-10.49);
+\draw[flow] (\x,-11.71)--(\x,-12.3);
+}
+\node[net,minimum height=1cm] at (0,-12.8) {\textbf{Compare both tags and check valid bits}\\Latch the matching way, otherwise choose an invalid way or the LRU way};
+\foreach \x/\title/\body in {-5.2/Hit/{Read or write\\the selected word},0/Clean or invalid miss/{Fetch the requested\\16-byte line},5.2/Dirty miss/{Write back the victim,\\then fetch the line}}{
+\node[box,minimum width=4.8cm,minimum height=1.45cm] at (\x,-14.65) {\textbf{\title}\\\body};
+\draw[flow] (\x,-13.3)--(\x,-13.925);
+}
+\node[box,fill=rust!5,draw=rust,text=rust,minimum width=10cm,minimum height=1.05cm] at (2.6,-16.5) {Install line and tag, set valid, clear dirty\\Perform the original word read or write};
+\foreach \x in {0,5.2}{\draw[flow] (\x,-15.375)--(\x,-15.975);}
+\node[net,minimum height=1cm] at (0,-18.15) {Mark writes dirty and the other way least recently used\\Hold the response until the requester is ready};
+\draw[flow] (-5.2,-15.375)--(-5.2,-17.65);
+\draw[flow] (2.6,-17.025)--(2.6,-17.65);
+\end{tikzpicture}
+\end{document}

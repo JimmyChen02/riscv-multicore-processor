@@ -6,20 +6,41 @@
 
 Each of the four five-stage cores fetches instructions through its own cache. Loads and stores from all four cores share four data-cache banks. Address bits select the bank, so requests to different banks can proceed together. Requests to the same bank compete for access.
 
-```mermaid
-flowchart TB
-    I["Instruction memory port"] <--> IX["Instruction memory crossbars"]
-    IX <--> IC["4 private instruction caches"]
-    IC <-->|One per core| CPU["4 TinyRV2 cores"]
-    CPU <--> CX["Data cache crossbars"]
-    CX <--> DC["4 shared data cache banks"]
-    DC <--> MX["Data memory crossbars"]
-    MX <--> M["Data memory port"]
-```
+![Final four-core cache hierarchy and the hit, eviction and refill paths inside a two-way data bank](figures/cache.png)
+
+[Full-resolution diagram](figures/cache.png) · [Editable TikZ source](figures/cache.tex)
 
 Each crossbar box represents two 4 × 4 networks, one for requests and one for responses. The [cache network](../sim/lab4_sys/CacheNet.v) connects cores to banks. Two instances of the [memory network](../sim/lab4_sys/MemNet.v) handle instruction and data traffic separately.
 
 The first multicore design used six rings. The final design replaced all six with [crossbars](../sim/lab4_sys/XBarNet.v). A transfer can reach its destination in one routing step, avoiding intermediate ring hops. The cost is more wiring as the number of endpoints grows.
+
+## Inside the blocking cache
+
+Each private instruction cache holds 256 bytes. The [shared data cache](../sim/lab4_sys/MultiCoreDataCache.v) holds 1 KiB across four 256-byte banks. Each bank handles one request at a time. The diagram above follows ordinary loads and stores.
+
+| Address field | Private I-cache | Shared D-cache |
+| --- | --- | --- |
+| Stored tag | [31:7] | [31:7] |
+| Set within the bank | [6:4] | [8:6] |
+| Bank | Fixed per core | [5:4] |
+| Word in a 16-byte line | [3:2] | [3:2] |
+| Byte in a word | [1:0] | [1:0] |
+
+The [network adapter](../sim/lab4_sys/NetMsgAdapters.v) selects a data bank before lookup. The [datapath](../sim/lab3_mem/CacheAltDpath.v) stores 25 tag bits in both configurations. In four-bank mode bits 8 and 7 are also part of the set index. Those two bits are redundant within a set. For a dirty eviction, the bank concatenates the victim's stored tag, request bits [6:4], and four zeros to reconstruct the line address.
+
+### Data and tag paths
+
+![Two parallel tag comparators, per-way data arrays, word selection, refill input and eviction address construction](figures/cache-datapath.png)
+
+*Lab 3, Figure 1.* Red identifies the second way and selection logic. Blue signals carry the tag matches to the controller. A word store enables four byte lanes in the selected way. A refill enables all sixteen. The same read register supplies a 32-bit word to the requester or a 128-bit dirty line to memory.
+
+### Controller transitions
+
+![Blocking cache state machine with hit, eviction, refill and response paths](figures/cache-fsm.png)
+
+*Lab 3, Figure 2.* The [controller](../sim/lab3_mem/CacheAltCtrl.v) latches the selected way during tag check (TC). It prefers invalid way 0, then invalid way 1, then the least recently used way. A dirty victim passes through eviction prepare, request and wait (EP, ER, EW). Both miss paths converge at refill request, wait and update (RR, RW, RU).
+
+Initialization (IN) writes the selected word directly and marks the line valid and clean. Initialization, read (RD) and write (WD) all update the set's LRU bit and enter W. The controller holds the response until accepted. The report omits wait-state self-loops.
 
 ## Sorting 100 elements
 
@@ -67,6 +88,48 @@ Each row compares two implementations of one component in simulation. These rati
 The cache evaluation covered six traces. On `conflict_rw`, two lines competed for the same slot in the direct-mapped cache. The two-way cache could retain both, reducing misses from 256 to 2 across 256 requests and avoiding repeated dirty writebacks. On `loop3`, misses rose from 225 to 300. The benefit depended on the access pattern.
 
 Source · Team Lab 1, 2, and 3 reports, Table 2 in each.
+
+## Figures from the lab reports
+
+### Processor forwarding
+
+![Decode, execute, memory and writeback stages with forwarding to both operand multiplexers](figures/bypass.png)
+
+*Lab 2, Figure 1.* The simplified [processor datapath](../sim/lab2_proc/ProcAltDpath.v) shows the four stages after fetch. Red paths return results to decode. A dependent instruction immediately after a load still stalls for one cycle.
+
+### Original ring system
+
+![Four cores, private instruction caches and four shared data banks in the ring implementation](figures/ring.png)
+
+*Lab 4, Figure 1.* Each network block here represents two rings. The final build keeps the same endpoints and replaces the rings with crossbars.
+
+<details>
+<summary>Component measurements · multiplier latency and processor CPI</summary>
+
+![Cycles per multiplication for seven operand datasets](figures/multiplier.png)
+
+*Lab 1, Figure 1.* The variable-latency multiplier saves cycles on sparse inputs. Dense inputs take 35.12 cycles per multiplication versus 34.18 for the baseline.
+
+![Cycles per instruction for stalling and forwarding processors on five benchmarks](figures/pipeline-cpi.png)
+
+*Lab 2, Figure 2.* Forwarding reduces binary search from 2.97 to 1.38 cycles per instruction (CPI). Both designs reach 1.10 CPI for optimized vector addition.
+
+</details>
+
+<details>
+<summary>Ring system measurements · normalized speedup and CPI</summary>
+
+Both charts use the original ring system. ST and MT denote single-threaded and multithreaded programs. Base is the single-core system. Alt uses the multicore hardware, with one or four active cores for the MT runs.
+
+![Speedup of the five ring-study configurations relative to the single-threaded baseline](figures/ring-speedup.png)
+
+*Lab 4, Figure 2.* The four-worker ring configuration reaches 1.50× to 2.42×. The system benchmark table above includes the subsequent crossbar measurements.
+
+![Core 0 CPI for four configurations and system CPI for the four-worker configuration](figures/ring-cpi.png)
+
+*Lab 4, Figure 3.* The purple bars divide four-worker cycles by the instruction count of the multithreaded program on the single-core baseline. The other bars show core 0 CPI.
+
+</details>
 
 ## Verification and contributions
 
