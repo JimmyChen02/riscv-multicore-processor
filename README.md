@@ -4,6 +4,12 @@ A four-core TinyRV2 system built in Verilog for Cornell ECE 4750, Fall 2026. Eac
 
 **Team** · [JimmyChen02](https://github.com/JimmyChen02) and [jhc328-1](https://github.com/jhc328-1). 
 
+## Results
+
+The four-core system achieved a **1.66× to 2.59× simulated speedup** over the single-core baseline across five workloads. Sorting 100 elements took 18,320 cycles on four cores versus 30,454 on one.
+
+[Read the design notes, architecture and sorting diagrams, and benchmark tables](docs/design.md)
+
 ## Explore the design
 
 Start with [MultiCoreSys.v](sim/lab4_sys/MultiCoreSys.v) to see how the cores and caches connect. Follow a data request through [CacheNet.v](sim/lab4_sys/CacheNet.v) to the [shared data cache](sim/lab4_sys/MultiCoreDataCache.v). The final design uses [crossbars](sim/lab4_sys/XBarNet.v). A separate [ring network](sim/lab4_sys/Net.v) is also included.
